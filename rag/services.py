@@ -128,10 +128,21 @@ def generate_rag_answer(query: str, retrieved: list[tuple[DocumentChunk, float]]
     if needs_web:
         config_kwargs['tools'] = [types.Tool(google_search=types.GoogleSearch())]
 
-    response = client.models.generate_content(
-        model=settings.GEMINI_MODEL,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(**config_kwargs),
-    )
+    try:
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(**config_kwargs),
+        )
+    except Exception:
+        if needs_web:
+            config_kwargs.pop('tools', None)
+            response = client.models.generate_content(
+                model=settings.GEMINI_MODEL,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(**config_kwargs),
+            )
+        else:
+            raise
     answer_text = (response.text or '').strip() or "I could not generate an answer from the retrieved context."
     return answer_text, citations
