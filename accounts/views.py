@@ -7,6 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.middleware.csrf import get_token
 from django.views.decorators.csrf import ensure_csrf_cookie
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
@@ -39,7 +40,7 @@ def _user_payload(user: User) -> dict:
 @permission_classes([AllowAny])
 @ensure_csrf_cookie
 def csrf_view(request):
-    return Response({'detail': 'CSRF cookie set.'})
+    return Response({'detail': 'CSRF cookie set.', 'csrfToken': get_token(request)})
 
 
 @api_view(['GET'])
