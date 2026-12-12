@@ -1,19 +1,30 @@
 import os
 import uuid
+import numpy as np
 import pdfplumber
 from django.conf import settings
-from sentence_transformers import SentenceTransformer
+from google import genai
 
 from .models import DocumentChunk, DocumentVersion
 
-_EMBEDDING_MODEL = None
 
-
-def get_embedding_model() -> SentenceTransformer:
-    global _EMBEDDING_MODEL
-    if _EMBEDDING_MODEL is None:
-        _EMBEDDING_MODEL = SentenceTransformer('all-MiniLM-L6-v2')
-    return _EMBEDDING_MODEL
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Generate normalized embeddings using Gemini's free embedding API."""
+    if not settings.GEMINI_API_KEY:
+        raise RuntimeError('GEMINI_API_KEY is required for embeddings.')
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    result = client.models.embed_content(
+        model='gemini-embedding-001',
+        contents=texts,
+    )
+    vectors = []
+    for emb in result.embeddings:
+        vec = np.array(emb.values, dtype=np.float32)
+        norm = np.linalg.norm(vec)
+        if norm > 0:
+            vec = vec / norm
+        vectors.append(vec.tolist())
+    return vectors
 
 
 def validate_magic_bytes(file_obj, original_name: str) -> str:
@@ -140,9 +151,8 @@ def extract_and_index_version(version: DocumentVersion) -> None:
         if not raw_items:
             raise ValueError('No readable text or tables found in the uploaded document.')
 
-        model = get_embedding_model()
         texts = [item[2] for item in raw_items]
-        vectors = model.encode(texts, normalize_embeddings=True).tolist()
+        vectors = embed_texts(texts)
 
         chunk_objs = [
             DocumentChunk(

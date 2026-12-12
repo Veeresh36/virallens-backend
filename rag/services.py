@@ -4,7 +4,7 @@ from google import genai
 from google.genai import types
 
 from documents.models import Document, DocumentChunk, DocumentVersion
-from documents.services import get_embedding_model
+from documents.services import embed_texts
 
 
 def retrieve_relevant_chunks(user, query: str, top_k: int = 6, min_score: float = 0.18) -> list[tuple[DocumentChunk, float]]:
@@ -31,8 +31,7 @@ def retrieve_relevant_chunks(user, query: str, top_k: int = 6, min_score: float 
     if not chunks:
         return []
 
-    model = get_embedding_model()
-    query_vec = model.encode([query], normalize_embeddings=True)[0]
+    query_vec = np.array(embed_texts([query])[0], dtype=np.float32)
 
     matrix = np.array([c.embedding for c in chunks], dtype=np.float32)
     scores = matrix @ query_vec
