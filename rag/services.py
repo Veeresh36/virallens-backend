@@ -58,12 +58,14 @@ def generate_rag_answer(query: str, retrieved: list[tuple[DocumentChunk, float]]
             contents=query,
             config=types.GenerateContentConfig(
                 system_instruction=(
-                    "You are ViralLens, a helpful AI assistant. "
-                    "If the user greets you or asks a general question, reply naturally and concisely. "
-                    "If they are asking for specific facts from their uploaded documents and no matching "
+                    "You are ViralLens, a helpful AI assistant with live web search. "
+                    "If the user greets you or asks a general question, YouTube video, audiobook, "
+                    "product, or web research question, use Google Search when helpful and reply concisely. "
+                    "If they are asking for private facts from their uploaded documents and no matching "
                     "document passages were found, politely let them know you could not find that in their "
                     "active uploaded documents."
                 ),
+                tools=[types.Tool(google_search=types.GoogleSearch())],
                 temperature=0.4,
             ),
         )
@@ -109,14 +111,27 @@ def generate_rag_answer(query: str, retrieved: list[tuple[DocumentChunk, float]]
         + f"User Question: {query}"
     )
 
+    q_lower = query.lower()
+    needs_web = any(
+        kw in q_lower
+        for kw in (
+            'youtube', 'video', 'audiobook', 'audio book', 'product', 'buy',
+            'price', 'link', 'online', 'internet', 'website', 'search', 'amazon',
+        )
+    )
+
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    config_kwargs = dict(
+        system_instruction=system_instruction,
+        temperature=0.2 if needs_web else 0.1,
+    )
+    if needs_web:
+        config_kwargs['tools'] = [types.Tool(google_search=types.GoogleSearch())]
+
     response = client.models.generate_content(
         model=settings.GEMINI_MODEL,
         contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=0.1,
-        ),
+        config=types.GenerateContentConfig(**config_kwargs),
     )
     answer_text = (response.text or '').strip() or "I could not generate an answer from the retrieved context."
     return answer_text, citations
